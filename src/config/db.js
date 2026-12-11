@@ -43,6 +43,13 @@ async function connectDB() {
 
 /** Buat tabel jika belum ada (sql/schema.sql). */
 async function initSchema() {
+  if (!pool.isMemory) {
+    // Database versi lama (sebelum skema Capstone 1) harus dimigrasi manual dulu.
+    const { rows } = await pool.query("SELECT to_regclass('public.admins') AS lama, to_regclass('public.admin') AS baru");
+    if (rows[0].lama && !rows[0].baru) {
+      throw new Error('Database masih memakai skema lama. Jalankan sql/migrasi_capstone1.sql di Supabase SQL Editor terlebih dahulu.');
+    }
+  }
   let sql = fs.readFileSync(path.join(__dirname, '../../sql/schema.sql'), 'utf8');
   if (pool.isMemory) {
     // pg-mem tidak mendukung RLS & CREATE INDEX IF NOT EXISTS; abaikan baris tersebut saat dev.

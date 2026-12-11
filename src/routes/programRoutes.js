@@ -9,16 +9,12 @@ const router = express.Router();
 const rules = (isUpdate = false) => {
   const req = (chain) => (isUpdate ? chain.optional() : chain);
   return [
-    req(body('nama')).isString().trim().notEmpty().withMessage('Nama program wajib diisi').isLength({ max: 120 }),
-    req(body('tingkat')).isString().trim().notEmpty().withMessage('Tingkat/jenjang wajib diisi'),
+    req(body('namaProgram')).isString().trim().notEmpty().withMessage('Nama program wajib diisi').isLength({ max: 120 }).withMessage('Nama program maksimal 120 karakter'),
+    req(body('jenjang')).isString().trim().notEmpty().withMessage('Jenjang wajib diisi').isLength({ max: 30 }).withMessage('Jenjang maksimal 30 karakter'),
     body('deskripsi').optional().isString().isLength({ max: 1000 }).withMessage('Deskripsi maksimal 1000 karakter'),
-    body('durasi').optional().isString(),
-    body('jadwal').optional().isString(),
-    body('biaya').optional().isFloat({ min: 0 }).withMessage('Biaya harus angka positif').toFloat(),
-    body('kuota').optional().isInt({ min: 0 }).withMessage('Kuota harus bilangan bulat positif').toInt(),
-    body('tersedia').optional().isBoolean().toBoolean(),
-    body('materi').optional().isArray(),
-    body('fasilitas').optional().isArray(),
+    body('jadwal').optional().isString().trim().isLength({ max: 120 }).withMessage('Jadwal maksimal 120 karakter'),
+    // NUMERIC(12,2): maks 9.999.999.999,99
+    body('biaya').optional().isFloat({ min: 0, max: 9999999999 }).withMessage('Biaya harus angka positif yang wajar').toFloat(),
     validate,
   ];
 };

@@ -1,13 +1,13 @@
 const Program = require('../models/Program');
 const { ok, fail, getPagination, paginationMeta } = require('../utils/response');
 
-const FIELDS = ['nama', 'deskripsi', 'tingkat', 'durasi', 'jadwal', 'biaya', 'kuota', 'tersedia', 'materi', 'fasilitas'];
+const FIELDS = ['namaProgram', 'deskripsi', 'jenjang', 'biaya', 'jadwal'];
 const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
 
-// GET /api/programs?page&limit&search&tingkat
+// GET /api/programs?page&limit&search&jenjang
 exports.getAllPrograms = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
-  const { items, total } = await Program.findAll({ search: req.query.search, tingkat: req.query.tingkat }, { limit, skip });
+  const { items, total } = await Program.findAll({ search: req.query.search, jenjang: req.query.jenjang }, { limit, skip });
   return ok(res, { programs: items, pagination: paginationMeta(page, limit, total) });
 };
 
@@ -18,17 +18,17 @@ exports.getProgramById = async (req, res) => {
   return ok(res, program);
 };
 
-// POST /api/programs (admin)
+// POST /api/programs (admin) — id_admin diisi dari admin yang login
 exports.createProgram = async (req, res) => {
-  const program = await Program.create(pick(req.body));
-  return ok(res, program, 'Program berhasil dibuat', 201);
+  const program = await Program.create({ ...pick(req.body), idAdmin: req.admin.id });
+  return ok(res, program, 'Program berhasil ditambahkan', 201);
 };
 
 // PUT /api/programs/:id (admin)
 exports.updateProgram = async (req, res) => {
   const program = await Program.update(req.params.id, pick(req.body));
   if (!program) return fail(res, 404, 'Program tidak ditemukan');
-  return ok(res, program, 'Program berhasil diupdate');
+  return ok(res, program, 'Program berhasil diperbarui');
 };
 
 // DELETE /api/programs/:id (admin)

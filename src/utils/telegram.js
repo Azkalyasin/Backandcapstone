@@ -28,31 +28,19 @@ async function sendTelegram(html) {
 
 function notifyPendaftar(p) {
   const rows = [
-    ['Nama', p.nama],
-    ['TTL', [p.tempatLahir, p.tanggalLahir].filter(Boolean).join(', ')],
+    ['Nama', p.namaLengkap],
     ['Jenis kelamin', p.jenisKelamin],
+    ['Asal sekolah', p.asalSekolah],
+    ['Kelas', p.kelas],
+    ['Program', p.namaProgram],
+    ['Jenis kelas', p.jenisKelas],
+    ['No. HP/WA', p.noTelepon],
+    ['Email', p.email],
     ['Alamat', p.alamat],
-    ['No. HP/WA', p.telepon],
-    ['Orang tua/wali', p.namaOrangTua],
-    ['Jenjang', p.jenjang],
-    ['Program', p.program],
   ].filter(([, v]) => v);
   return sendTelegram(
-    ['<b>📝 Pendaftaran baru — Bimble Wanda</b>', '', ...rows.map(([k, v]) => `<b>${k}:</b> ${escapeHtml(v)}`)].join('\n'),
+    ['<b>📝 Pendaftaran baru — Bimbel Wanda</b>', '', ...rows.map(([k, v]) => `<b>${k}:</b> ${escapeHtml(v)}`)].join('\n'),
   );
 }
 
-function notifyPesan(m) {
-  return sendTelegram(
-    [
-      '<b>💬 Pesan baru dari website — Bimble Wanda</b>',
-      '',
-      `<b>Nama:</b> ${escapeHtml(m.nama)}`,
-      `<b>Kontak:</b> ${escapeHtml(m.kontak)}`,
-      '',
-      escapeHtml(m.pesan),
-    ].join('\n'),
-  );
-}
-
-module.exports = { isTelegramConfigured, sendTelegram, notifyPendaftar, notifyPesan };
+module.exports = { isTelegramConfigured, sendTelegram, notifyPendaftar };

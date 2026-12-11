@@ -9,6 +9,7 @@ exports.login = async (req, res) => {
   if (!admin) return fail(res, 401, 'Username atau password salah');
 
   const token = jwt.sign({ sub: String(admin.id), username: admin.username }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
   });
 

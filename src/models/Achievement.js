@@ -1,29 +1,29 @@
 const { query } = require('../config/db');
 const { toDateStr, toIso, likePattern, buildInsert, buildUpdate } = require('./helpers');
 
+// Tabel `achievement` (ERD Capstone 1):
+// id_achievement, id_admin (FK), judul_achievement, deskripsi, kategori, tanggal_raih, foto, created_at.
+
 const FIELDS = {
-  namaSiswa: 'nama_siswa',
-  judul: 'judul',
+  idAdmin: 'id_admin',
+  judulAchievement: 'judul_achievement',
   deskripsi: 'deskripsi',
   kategori: 'kategori',
-  tahun: 'tahun',
-  tanggal: 'tanggal',
+  tanggalRaih: 'tanggal_raih',
   foto: 'foto',
 };
-const TRANSFORM = { tanggal: (v) => v || null };
+const TRANSFORM = { tanggalRaih: (v) => v || null };
 
 function toJSON(row) {
   return {
-    id: row.id,
-    namaSiswa: row.nama_siswa,
-    judul: row.judul,
+    id: row.id_achievement,
+    idAdmin: row.id_admin,
+    judulAchievement: row.judul_achievement,
     deskripsi: row.deskripsi,
     kategori: row.kategori,
-    tahun: row.tahun,
-    tanggal: toDateStr(row.tanggal),
+    tanggalRaih: toDateStr(row.tanggal_raih),
     foto: row.foto,
     createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
   };
 }
 
@@ -32,7 +32,7 @@ function buildWhere({ search, kategori }) {
   const values = [];
   if (search) {
     values.push(likePattern(search));
-    where.push(`(nama_siswa ILIKE $${values.length} OR judul ILIKE $${values.length})`);
+    where.push(`(judul_achievement ILIKE $${values.length} OR deskripsi ILIKE $${values.length})`);
   }
   if (kategori) {
     values.push(kategori);
@@ -41,43 +41,46 @@ function buildWhere({ search, kategori }) {
   return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', values };
 }
 
+/** tampilkan() */
 async function findAll(filters, { limit, skip }) {
   const { clause, values } = buildWhere(filters);
   const [list, total] = await Promise.all([
     query(
-      `SELECT * FROM achievements ${clause} ORDER BY tanggal DESC NULLS LAST, id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      `SELECT * FROM achievement ${clause} ORDER BY tanggal_raih DESC NULLS LAST, id_achievement DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, limit, skip],
     ),
-    query(`SELECT COUNT(*) AS total FROM achievements ${clause}`, values),
+    query(`SELECT COUNT(*) AS total FROM achievement ${clause}`, values),
   ]);
   return { items: list.rows.map(toJSON), total: Number(total.rows[0].total) };
 }
 
 async function findById(id) {
-  const { rows } = await query('SELECT * FROM achievements WHERE id = $1', [id]);
+  const { rows } = await query('SELECT * FROM achievement WHERE id_achievement = $1', [id]);
   return rows[0] ? toJSON(rows[0]) : null;
 }
 
+/** tambah() */
 async function create(data) {
-  const { text, values } = buildInsert('achievements', data, FIELDS, TRANSFORM);
+  const { text, values } = buildInsert('achievement', data, FIELDS, TRANSFORM);
   const { rows } = await query(text, values);
   return toJSON(rows[0]);
 }
 
+/** edit() */
 async function update(id, data) {
-  const { text, values } = buildUpdate('achievements', id, data, FIELDS, TRANSFORM);
+  const { text, values } = buildUpdate('achievement', 'id_achievement', id, data, FIELDS, TRANSFORM);
   const { rows } = await query(text, values);
   return rows[0] ? toJSON(rows[0]) : null;
 }
 
-/** Hapus dan kembalikan data yang dihapus (untuk membersihkan foto di Storage). */
+/** hapus() — kembalikan data yang dihapus (untuk membersihkan foto di Storage). */
 async function remove(id) {
-  const { rows } = await query('DELETE FROM achievements WHERE id = $1 RETURNING *', [id]);
+  const { rows } = await query('DELETE FROM achievement WHERE id_achievement = $1 RETURNING *', [id]);
   return rows[0] ? toJSON(rows[0]) : null;
 }
 
 async function count() {
-  const { rows } = await query('SELECT COUNT(*) AS total FROM achievements');
+  const { rows } = await query('SELECT COUNT(*) AS total FROM achievement');
   return Number(rows[0].total);
 }
 

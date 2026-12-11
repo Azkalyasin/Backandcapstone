@@ -2,13 +2,8 @@ const Achievement = require('../models/Achievement');
 const { ok, fail, getPagination, paginationMeta } = require('../utils/response');
 const { resolveFoto, deleteByUrl } = require('../utils/storage');
 
-const FIELDS = ['namaSiswa', 'judul', 'deskripsi', 'kategori', 'tahun', 'tanggal', 'foto'];
-function pick(body) {
-  const data = Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
-  // Isi tahun otomatis dari tanggal jika tidak dikirim.
-  if (!data.tahun && data.tanggal) data.tahun = Number(String(data.tanggal).slice(0, 4)) || undefined;
-  return data;
-}
+const FIELDS = ['judulAchievement', 'deskripsi', 'kategori', 'tanggalRaih', 'foto'];
+const pick = (body) => Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
 
 // GET /api/achievements?page&limit&search&kategori
 exports.getAllAchievements = async (req, res) => {
@@ -26,10 +21,10 @@ exports.getAchievementById = async (req, res) => {
 
 // POST /api/achievements (admin) — foto data URL di-upload ke Supabase Storage
 exports.createAchievement = async (req, res) => {
-  const data = pick(req.body);
+  const data = { ...pick(req.body), idAdmin: req.admin.id };
   if (data.foto) data.foto = await resolveFoto(data.foto);
   const achievement = await Achievement.create(data);
-  return ok(res, achievement, 'Achievement berhasil dibuat', 201);
+  return ok(res, achievement, 'Achievement berhasil ditambahkan', 201);
 };
 
 // PUT /api/achievements/:id (admin)
@@ -38,13 +33,12 @@ exports.updateAchievement = async (req, res) => {
   if (!existing) return fail(res, 404, 'Achievement tidak ditemukan');
 
   const data = pick(req.body);
-  if (data.foto !== undefined && data.foto !== existing.foto) {
-    data.foto = await resolveFoto(data.foto);
-  }
+  const fotoBerubah = data.foto !== undefined && data.foto !== existing.foto;
+  if (fotoBerubah) data.foto = await resolveFoto(data.foto);
   const achievement = await Achievement.update(req.params.id, data);
   // Foto diganti/dihapus -> bersihkan file lama di Storage.
-  if (data.foto !== undefined && data.foto !== existing.foto) await deleteByUrl(existing.foto);
-  return ok(res, achievement, 'Achievement berhasil diupdate');
+  if (fotoBerubah) await deleteByUrl(existing.foto);
+  return ok(res, achievement, 'Achievement berhasil diperbarui');
 };
 
 // DELETE /api/achievements/:id (admin)

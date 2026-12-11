@@ -34,9 +34,10 @@ function likePattern(text) {
 
 /**
  * Bangun UPDATE dinamis hanya untuk kolom yang dikirim.
- * `fieldMap` = { namaFieldApi: 'nama_kolom' }.
+ * `pk` = kolom primary key (mis. 'id_program'), `fieldMap` = { namaFieldApi: 'nama_kolom' }.
+ * Tanpa field yang dikirim -> cukup SELECT baris tersebut.
  */
-function buildUpdate(table, id, data, fieldMap, transform = {}) {
+function buildUpdate(table, pk, id, data, fieldMap, transform = {}) {
   const sets = [];
   const values = [];
   for (const [field, column] of Object.entries(fieldMap)) {
@@ -44,9 +45,9 @@ function buildUpdate(table, id, data, fieldMap, transform = {}) {
     values.push(transform[field] ? transform[field](data[field]) : data[field]);
     sets.push(`${column} = $${values.length}`);
   }
-  sets.push('updated_at = now()');
   values.push(id);
-  return { text: `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $${values.length} RETURNING *`, values };
+  if (!sets.length) return { text: `SELECT * FROM ${table} WHERE ${pk} = $1`, values };
+  return { text: `UPDATE ${table} SET ${sets.join(', ')} WHERE ${pk} = $${values.length} RETURNING *`, values };
 }
 
 /** Bangun INSERT dari field yang dikirim saja (sisanya pakai DEFAULT tabel). */

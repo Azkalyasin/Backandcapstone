@@ -12,6 +12,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Matikan analytics install dari @scarf/scarf (dependensi swagger-ui-dist).
+      - key: SCARF_ANALYTICS
+        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL

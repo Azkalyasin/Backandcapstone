@@ -6,25 +6,44 @@ const { validate, validId } = require('../middlewares/validate');
 
 const router = express.Router();
 
-// Foto: data URL gambar (maks ~1 MB) atau URL http(s).
-const MAX_FOTO_LENGTH = 1.4 * 1024 * 1024; // ~1 MB file setelah base64
+// Foto: data URL gambar JPG/PNG/WebP (maks 1 MB, 1 foto per achievement) atau URL http(s).
+// Aturan sama dengan frontend (components/admin/AchievementForm.js).
+const MAX_FOTO_BYTES = 1024 * 1024;
+const MAX_FOTO_LENGTH = Math.ceil((MAX_FOTO_BYTES * 4) / 3) + 64; // panjang data URL setelah base64
+const DATA_URL = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+// Cek isi file (magic bytes), bukan hanya label MIME yang dikirim klien.
+const SIGNATURE = {
+  png: (b) => b.length >= 8 && b.readUInt32BE(0) === 0x89504e47,
+  jpeg: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  jpg: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  webp: (b) => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP',
+};
+
+function cekFoto(v) {
+  if (/^https?:\/\//.test(v)) return true;
+  const m = DATA_URL.exec(v);
+  if (!m) throw new Error('Format foto harus JPG, PNG, atau WebP');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > MAX_FOTO_BYTES) throw new Error('Ukuran foto maksimal 1 MB');
+  if (!SIGNATURE[m[1]](buf)) throw new Error('Isi file bukan gambar yang valid');
+  return true;
+}
 
 const rules = (isUpdate = false) => {
   const req = (chain) => (isUpdate ? chain.optional() : chain);
   return [
-    req(body('namaSiswa')).isString().trim().notEmpty().withMessage('Nama siswa wajib diisi').isLength({ max: 120 }),
-    req(body('judul')).isString().trim().notEmpty().withMessage('Judul prestasi wajib diisi').isLength({ max: 200 }),
+    req(body('judulAchievement')).isString().trim().notEmpty().withMessage('Judul achievement wajib diisi').isLength({ max: 200 }).withMessage('Judul maksimal 200 karakter'),
     body('deskripsi').optional().isString().isLength({ max: 1500 }).withMessage('Deskripsi maksimal 1500 karakter'),
-    body('kategori').optional().isString().trim(),
-    body('tahun').optional({ values: 'falsy' }).isInt({ min: 1990, max: 2100 }).withMessage('Tahun tidak valid').toInt(),
-    body('tanggal').optional({ values: 'falsy' }).isISO8601().withMessage('Tanggal tidak valid (YYYY-MM-DD)'),
+    body('kategori').optional().isString().trim().isLength({ max: 50 }).withMessage('Kategori maksimal 50 karakter'),
+    body('tanggalRaih').optional({ values: 'falsy' }).isISO8601({ strict: true }).withMessage('Tanggal raih tidak valid (YYYY-MM-DD)'),
     body('foto')
       .optional({ values: 'falsy' })
       .isString()
-      .custom((v) => /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v) || /^https?:\/\//.test(v))
-      .withMessage('Format foto tidak didukung')
       .isLength({ max: MAX_FOTO_LENGTH })
-      .withMessage('Ukuran foto maksimal 1 MB'),
+      .withMessage('Ukuran foto maksimal 1 MB')
+      .bail()
+      .custom(cekFoto),
     validate,
   ];
 };

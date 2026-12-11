@@ -37,32 +37,50 @@ Untuk menguji ke PostgreSQL asli, pakai database **kosong khusus tes** (bukan da
 
 ```
 sql/schema.sql           # Definisi tabel (dijalankan otomatis, bisa juga ditempel di SQL Editor Supabase)
+sql/migrasi_capstone1.sql # Migrasi sekali jalan dari skema lama ke skema Capstone 1
 src/
 ├── app.js               # Konfigurasi Express (CORS, JSON, routes, error handler)
 ├── server.js            # Entry point: konek DB → buat tabel → seed → listen
 ├── config/db.js         # Koneksi PostgreSQL (Supabase / in-memory saat dev)
-├── models/              # Query SQL per tabel: Admin, Program, Achievement, Pendaftar, Pesan
+├── models/              # Query SQL per tabel: Admin, Program, Achievement, Pendaftar
 ├── controllers/         # Logika tiap fitur
 ├── routes/              # Definisi endpoint + validasi input
 ├── middlewares/         # auth (JWT) & validate
 ├── utils/               # format respons, Supabase Storage, notifikasi Telegram
+├── docs/openapi.js      # Spesifikasi OpenAPI (Swagger) → /api/docs
 └── seed/                # Akun admin pertama & data contoh
 test/api.test.js         # Uji integrasi semua endpoint
 ```
 
-## Struktur tabel
+## Struktur tabel (ERD Capstone 1)
 
 ```
-admins        (id, username UNIQUE, password [bcrypt], name, email, created_at, updated_at)
-programs      (id, nama, deskripsi, tingkat, durasi, jadwal, biaya, kuota, tersedia, materi, fasilitas, ...)
-achievements  (id, nama_siswa, judul, deskripsi, kategori, tahun, tanggal, foto, ...)
-pendaftar     (id, nama, tempat_lahir, tanggal_lahir, jenis_kelamin, alamat, telepon, email,
-               nama_orang_tua, jenjang, program, program_id → programs.id, pesan, status, ...)
-pesan         (id, nama, kontak, pesan, dibaca, ...)
+admin            (id_admin PK, username UNIQUE, password [bcrypt], nama_lengkap, created_at)
+program_belajar  (id_program PK, id_admin FK, nama_program, deskripsi, jenjang, biaya, jadwal, created_at)
+pendaftar        (id_pendaftar PK, id_program FK, nama_lengkap, jenis_kelamin, asal_sekolah, kelas,
+                  jenis_kelas ['Private'/'Reguler'], no_telepon, email, alamat, status, created_at)
+achievement      (id_achievement PK, id_admin FK, judul_achievement, deskripsi, kategori, tanggal_raih,
+                  foto, created_at)
 ```
 
-Relasi: `pendaftar.program_id` → `programs.id` (ON DELETE SET NULL; nama program tetap tersimpan
-di kolom `program` walau programnya dihapus). Status pendaftar dibatasi `Baru` / `Dihubungi` / `Selesai`.
+Relasi: admin 1–N program_belajar, admin 1–N achievement, program_belajar 1–N pendaftar.
+`pendaftar.id_program` memakai ON DELETE SET NULL (agregasi: data pendaftar tetap ada walau
+programnya dihapus). Total peserta di dashboard = jumlah baris tabel `pendaftar`.
+
+> **Database lama** (tabel `admins`, `programs`, `achievements`, `pesan`): jalankan
+> `sql/migrasi_capstone1.sql` sekali di Supabase → SQL Editor sebelum men-deploy versi ini.
+> Tabel lama tidak dihapus, hanya diganti nama menjadi `*_lama`. Server menolak start
+> dengan pesan jelas jika migrasi belum dijalankan.
+
+## Dokumentasi API (Swagger)
+
+Setelah server jalan, buka **<http://localhost:5000/api/docs>** untuk dokumentasi interaktif (Swagger UI):
+semua endpoint, contoh request/response, dan tombol **Try it out** untuk mencoba langsung.
+
+- Spesifikasi OpenAPI 3 mentah: `GET /api/docs.json` (bisa di-import ke Postman / Insomnia).
+- Untuk endpoint 🔒: jalankan `POST /api/auth/login`, salin `data.token`, klik **Authorize**, tempel token.
+- Sumber spesifikasi: `src/docs/openapi.js` — perbarui file ini setiap menambah/mengubah endpoint.
+- Otomatis mati saat `NODE_ENV=production`. Paksa aktif/mati dengan env `API_DOCS=true` / `API_DOCS=false`.
 
 ## Endpoint
 
@@ -75,22 +93,20 @@ Semua respons berformat `{ status, message?, data? }`. Endpoint 🔒 butuh heade
 | POST | `/api/auth/login` | Login admin → token JWT |
 | GET 🔒 | `/api/auth/profile` | Profil admin |
 | PUT 🔒 | `/api/auth/password` | Ganti password (`passwordLama`, `passwordBaru`) |
-| GET | `/api/programs` | Daftar program (`?search=&tingkat=&page=&limit=`) |
+| GET | `/api/programs` | Daftar program (`?search=&jenjang=&page=&limit=`) |
 | GET | `/api/programs/:id` | Detail program |
 | POST/PUT/DELETE 🔒 | `/api/programs[/:id]` | Kelola program |
 | GET | `/api/achievements` | Daftar prestasi (`?search=&kategori=`) |
 | GET | `/api/achievements/:id` | Detail prestasi |
 | POST/PUT/DELETE 🔒 | `/api/achievements[/:id]` | Kelola prestasi (foto dikirim sebagai data URL ≤ 1 MB → di-upload ke Supabase Storage) |
 | POST | `/api/pendaftar` | Kirim pendaftaran online |
-| GET 🔒 | `/api/pendaftar` | Daftar pendaftar (`?status=&search=`) |
-| PUT 🔒 | `/api/pendaftar/:id/status` | Ubah status: `Baru` / `Dihubungi` / `Selesai` |
+| GET 🔒 | `/api/pendaftar` | Daftar pendaftar (`?search=&jenisKelas=&idProgram=&page=&limit=`) |
+| GET 🔒 | `/api/pendaftar/:id` | Detail pendaftar |
 | DELETE 🔒 | `/api/pendaftar/:id` | Hapus pendaftar |
-| POST | `/api/pesan` | Kirim pesan dari form kontak |
-| GET 🔒 | `/api/pesan` | Daftar pesan masuk |
-| GET 🔒 | `/api/stats` | Ringkasan angka untuk dashboard |
+| GET 🔒 | `/api/stats` | Total peserta + ringkasan dashboard |
 
 Keamanan yang sudah ada: password di-hash (bcrypt), JWT, validasi input semua endpoint,
-query SQL berparameter (aman dari SQL injection), pembatasan percobaan login (10x/15 menit),
+query SQL berparameter (aman dari SQL injection), pembatasan percobaan login gagal (10x/15 menit),
 anti-spam untuk form publik, CORS dibatasi ke domain frontend, dan Row Level Security aktif di semua
 tabel sehingga data tidak bisa diakses langsung lewat API publik Supabase (hanya lewat backend ini).
 
@@ -127,7 +143,7 @@ tabel sehingga data tidak bisa diakses langsung lewat API publik Supabase (hanya
    - `JWT_SECRET` → dibuat otomatis oleh blueprint (jika manual, isi string acak panjang)
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` → opsional, untuk notifikasi admin
 5. Setelah deploy selesai, buka `https://NAMA-SERVICE.onrender.com/api/health` → harus `"database": "connected"`.
-   Cek juga di Supabase → **Table Editor**: tabel `programs`, `pendaftar`, dll. sudah muncul.
+   Cek juga di Supabase → **Table Editor**: tabel `admin`, `program_belajar`, `pendaftar`, `achievement` sudah muncul.
 
 ### 3. Frontend — Vercel
 

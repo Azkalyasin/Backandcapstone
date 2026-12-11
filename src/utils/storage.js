@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const BUCKET = () => process.env.SUPABASE_BUCKET || 'achievements';
 const BASE = () => (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp' };
 
 function isStorageConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -28,6 +28,7 @@ async function ensureBucket() {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ id: BUCKET(), name: BUCKET(), public: true, file_size_limit: 2 * 1024 * 1024 }),
+    signal: AbortSignal.timeout(10000),
   });
   if (res.ok) {
     console.log(`Supabase Storage: bucket "${BUCKET()}" dibuat.`);
@@ -52,6 +53,7 @@ async function uploadDataUrl(dataUrl) {
     method: 'POST',
     headers: headers({ 'Content-Type': mime, 'x-upsert': 'false', 'cache-control': '31536000' }),
     body: buffer,
+    signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -69,6 +71,7 @@ async function deleteByUrl(url) {
       method: 'DELETE',
       headers: headers({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ prefixes: [filePath] }),
+      signal: AbortSignal.timeout(10000),
     });
   } catch (error) {
     console.warn('Gagal menghapus foto lama di Storage:', error.message);
